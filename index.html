@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>HexGrid Automata</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0b12;
+    color: #c8d6e5;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100dvh;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100vw;
+  }
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: #0f101a;
+    border-bottom: 1px solid #1a1c2e;
+    flex-shrink: 0;
+    min-height: 48px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #header h1 {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    background: linear-gradient(135deg, #00f5ff, #7b2ff7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    white-space: nowrap;
+  }
+  #header-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    background: #1a1c2e;
+    border: 1px solid #2a2d42;
+    color: #8f9bb3;
+    padding: 5px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #2a2d42; color: #e2e8f0; }
+  .btn.active { background: #2d4a6b; border-color: #4a8fc1; color: #7dd3fc; }
+  .btn.primary { background: #2d4a6b; border-color: #4a8fc1; color: #7dd3fc; }
+  .btn.primary:hover { background: #3a5f82; }
+  .btn.danger { border-color: #6b2d2d; color: #fca5a5; }
+  .btn.danger:hover { background: #3a1a1a; }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0a0b12;
+  }
+  canvas {
+    display: block;
+    background: #0a0b12;
+    touch-action: none;
+  }
+  #bottom-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px;
+    background: #0f101a;
+    border-top: 1px solid #1a1c2e;
+    flex-shrink: 0;
+    min-height: 40px;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  #color-palette {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .color-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .color-swatch.active { border-color: #fff; transform: scale(1.2); }
+  .color-swatch:hover { transform: scale(1.15); }
+  #stats {
+    display: flex;
+    gap: 12px;
+    color: #5a6a7a;
+    font-variant-numeric: tabular-nums;
+  }
+  #stats span { white-space: nowrap; }
+  .stat-val { color: #8f9bb3; }
+  #mode-tabs {
+    display: flex;
+    gap: 2px;
+  }
+  #mode-tabs .btn { border-radius: 0; font-size: 11px; }
+  #mode-tabs .btn:first-child { border-radius: 4px 0 0 4px; }
+  #mode-tabs .btn:last-child { border-radius: 0 4px 4px 0; }
+  .slider-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #5a6a7a;
+  }
+  .slider-group input[type=range] {
+    width: 60px;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: #1a1c2e;
+    border-radius: 2px;
+    outline: none;
+  }
+  .slider-group input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #4a8fc1;
+    cursor: pointer;
+  }
+  #puzzle-panel {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(15, 16, 26, 0.92);
+    border: 1px solid #2a2d42;
+    border-radius: 8px;
+    padding: 14px;
+    max-width: 260px;
+    backdrop-filter: blur(8px);
+    display: none;
+    z-index: 10;
+  }
+  #puzzle-panel.visible { display: block; }
+  #puzzle-panel h3 { font-size: 13px; margin-bottom: 6px; color: #7dd3fc; cursor: pointer; }
+  #puzzle-panel h3:hover { color: #00f5ff; }
+  #puzzle-panel p { font-size: 11px; color: #8f9bb3; margin-bottom: 4px; line-height: 1.4; }
+  #puzzle-panel .progress-bar {
+    height: 4px;
+    background: #1a1c2e;
+    border-radius: 2px;
+    margin: 6px 0;
+    overflow: hidden;
+  }
+  #puzzle-panel .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00f5ff, #7b2ff7);
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+  .puzzle-obj { font-size: 11px; color: #7dd3fc; margin: 2px 0; }
+  .puzzle-obj.done { color: #4ade80; text-decoration: line-through; }
+  #rules-panel {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(15, 16, 26, 0.92);
+    border: 1px solid #2a2d42;
+    border-radius: 8px;
+    padding: 14px;
+    backdrop-filter: blur(8px);
+    display: none;
+    z-index: 10;
+    min-width: 180px;
+  }
+  #rules-panel.visible { display: block; }
+  #rules-panel h3 { font-size: 12px; margin-bottom: 6px; color: #8f9bb3; }
+  .rule-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 3px 0; font-size: 11px; color: #5a6a7a; }
+  .rule-row input { width: 32px; background: #1a1c2e; border: 1px solid #2a2d42; color: #e2e8f0; padding: 2px 4px; border-radius: 3px; font-size: 11px; text-align: center; font-family: inherit; }
+  .rule-row label { min-width: 60px; }
+  .toggle-group { display: flex; align-items: center; gap: 6px; }
+  .toggle-group label { font-size: 11px; color: #5a6a7a; }
+  .toggle { position: relative; display: inline-block; width: 32px; height: 18px; cursor: pointer; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: #1a1c2e;
+    border-radius: 10px;
+    transition: 0.2s;
+    border: 1px solid #2a2d42;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 12px; height: 12px;
+    left: 2px; bottom: 2px;
+    background: #5a6a7a;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: #2d4a6b; border-color: #4a8fc1; }
+  .toggle input:checked + .toggle-slider::before { background: #7dd3fc; transform: translateX(14px); }
+  @media (max-width: 640px) {
+    #header h1 { font-size: 13px; }
+    .btn { font-size: 10px; padding: 4px 8px; }
+    #rules-panel, #puzzle-panel { max-width: 200px; padding: 10px; top: 6px; }
+    #rules-panel { left: 6px; }
+    #puzzle-panel { right: 6px; }
+  }
+  .toast {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(15,16,26,0.95);
+    border: 2px solid #4ade80;
+    border-radius: 12px;
+    padding: 24px 36px;
+    color: #4ade80;
+    font-size: 18px;
+    font-weight: 700;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    text-align: center;
+  }
+  .toast.visible { opacity: 1; }
+  .toast small { display: block; font-size: 13px; font-weight: 400; color: #8f9bb3; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <h1>⬡ HEXGRID AUTOMATA</h1>
+    <div id="header-controls">
+      <div id="mode-tabs">
+        <button class="btn active" data-mode="sandbox" id="mode-sandbox">🌿 Sandbox</button>
+        <button class="btn" data-mode="puzzle" id="mode-puzzle">🧩 Puzzle</button>
+      </div>
+      <button class="btn primary" id="btn-play">▶ Play</button>
+      <button class="btn" id="btn-step">⏭ Step</button>
+      <button class="btn danger" id="btn-clear">✕ Clear</button>
+      <button class="btn" id="btn-rules">⚙ Rules</button>
+    </div>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="canvas"></canvas>
+    <div id="rules-panel">
+      <h3>⚙ Rules</h3>
+      <div class="rule-row"><label>Survive min</label><input type="number" id="rule-survive-min" value="2" min="0" max="6"></div>
+      <div class="rule-row"><label>Survive max</label><input type="number" id="rule-survive-max" value="3" min="0" max="6"></div>
+      <div class="rule-row"><label>Birth min</label><input type="number" id="rule-birth-min" value="2" min="0" max="6"></div>
+      <div class="rule-row"><label>Birth max</label><input type="number" id="rule-birth-max" value="3" min="0" max="6"></div>
+      <div class="rule-row" style="margin-top:6px;padding-top:6px;border-top:1px solid #1a1c2e;">
+        <div class="toggle-group">
+          <span>Conversion</span>
+          <label class="toggle"><input type="checkbox" id="rule-conversion" checked><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+      <div class="rule-row">
+        <div class="toggle-group">
+          <span>Wrapping</span>
+          <label class="toggle"><input type="checkbox" id="rule-wrapping" checked><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+    </div>
+    <div id="puzzle-panel">
+      <h3 id="puzzle-title" title="Click for next puzzle">🧩 Puzzle (click to cycle)</h3>
+      <p id="puzzle-desc">Achieve the target pattern</p>
+      <div class="progress-bar"><div class="progress-fill" id="puzzle-progress" style="width:0%"></div></div>
+      <div id="puzzle-objectives"></div>
+      <p id="puzzle-seeds" style="margin-top:4px;font-size:11px;color:#fca5a5;"></p>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div id="bottom-bar">
+    <div id="color-palette"></div>
+    <div id="stats">
+      <span>Gen <span class="stat-val" id="stat-gen">0</span></span>
+      <span id="stat-pop"></span>
+      <div class="slider-group">
+        <span>Speed</span>
+        <input type="range" id="speed-slider" min="1" max="10" value="5">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── HexGrid Automata ────────────────────────────────────────────────
+(function(){
+'use strict';
+
+// ─── COLORS ───────────────────────────────────────────────────────────
+const COLORS = [
+  null,  // 0 = empty
+  '#00f5ff', // 1 — cyan
+  '#ff6b6b', // 2 — red/coral
+  '#ffd93d', // 3 — yellow/gold
+  '#7b2ff7', // 4 — purple
+  '#4ade80', // 5 — green
+];
+const COLOR_NAMES = ['', 'Cyan', 'Red', 'Gold', 'Purple', 'Green'];
+const COLOR_BG = [
+  null,
+  'rgba(0,245,255,0.08)',
+  'rgba(255,107,107,0.08)',
+  'rgba(255,217,61,0.08)',
+  'rgba(123,47,247,0.08)',
+  'rgba(74,222,128,0.08)',
+];
+const SWATCH_ORDER = [1, 2, 3, 4, 5];
+
+// ─── HEX MATH ─────────────────────────────────────────────────────────
+const HEX_SIZE = 14;
+const HEX_W = Math.sqrt(3) * HEX_SIZE;
+const HEX_H = 2 * HEX_SIZE;
+const HEX_VERT = HEX_SIZE * 1.5;
+const HEX_HORIZ = HEX_W;
+const HALF_W = HEX_W / 2;
+
+// Odd-r offset (pointy-top, odd rows shifted right)
+// [E, NE, NW, W, SW, SE] for each parity
+const NEIGHBOR_OFFS = [
+  [[ 1, 0], [ 0,-1], [-1,-1], [-1, 0], [-1, 1], [ 0, 1]],  // even row
+  [[ 1, 0], [ 1,-1], [ 0,-1], [-1, 0], [ 0, 1], [ 1, 1]],  // odd row
+];
+
+// ─── CANVAS SETUP ────────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+let W, H, COLS, ROWS;
+let grid, nextGrid;
+let running = false;
+let generation = 0;
+let speed = 5;
+let selectedColor = 1;
+let activeMode = 'sandbox';
+let dragMode = null;
+let isDragging = false;
+let pointerCell = null;
+let birthFlashes = [];
+
+// ─── PUZZLE SYSTEM ────────────────────────────────────────────────
+const PUZZLES = [
+  {
+    name: 'Stable Blob',
+    desc: 'Create a cluster of 5+ cells that survives 20 generations',
+    check: (g, gen) => {
+      const total = countPopulation(g);
+      if (gen >= 20 && total >= 5) return true;
+      return { require: '5 cells \u00d7 20 gen', progress: Math.min(gen / 20, 1), current: `${total} cells, ${gen} gen` };
+    },
+    maxSeeds: 8,
+  },
+  {
+    name: 'Color Conquest',
+    desc: 'One color dominates 70%+ of all living cells',
+    check: (g, gen) => {
+      const counts = factionCounts(g);
+      const total = Object.values(counts).reduce((a,b)=>a+b, 0);
+      if (total === 0) return { require: '70% dominance', progress: 0, current: 'No living cells' };
+      const maxFrac = Math.max(...Object.values(counts)) / total;
+      return maxFrac >= 0.7 ? true : { require: '70% dominance', progress: maxFrac / 0.7, current: `${Math.round(maxFrac*100)}%` };
+    },
+    maxSeeds: 12,
+  },
+  {
+    name: 'Survivor',
+    desc: 'Keep the colony alive for 40+ generations',
+    check: (g, gen) => {
+      if (countPopulation(g) === 0) return { require: 'Survive 40 gen', progress: 0, current: 'Extinct!' };
+      if (gen >= 40) return true;
+      return { require: 'Survive 40 gen', progress: gen / 40, current: `${gen} gen` };
+    },
+    maxSeeds: 10,
+  },
+  {
+    name: 'Garden of Eden',
+    desc: 'Stabilize at exactly 30\u201340 living cells for 15 gen',
+    check: (g, gen) => {
+      const total = countPopulation(g);
+      if (gen >= 15 && total >= 30 && total <= 40) return true;
+      if (total > 40) return { require: '30\u201340 cells', progress: 0, current: `${total} cells (too many)` };
+      if (gen >= 15 && total < 30) return { require: '30\u201340 cells', progress: total / 30, current: `${total} cells` };
+      return { require: '30\u201340 cells \u00d7 15 gen', progress: Math.min(gen/15, total/30), current: `${total} cells, ${gen} gen` };
+    },
+    maxSeeds: 15,
+  },
+  {
+    name: 'Truce',
+    desc: 'Two colors coexist (3+ cells each) for 25+ generations',
+    check: (g, gen) => {
+      const counts = factionCounts(g);
+      const alive = Object.values(counts).filter(c => c >= 3);
+      if (gen >= 25 && alive.length >= 2) return true;
+      return { require: '2 colors \u00d7 3 cells \u00d7 25 gen', progress: Math.min(gen/25, 1),
+        current: `${alive.length} colors thriving, ${gen} gen` };
+    },
+    maxSeeds: 10,
+  },
+  {
+    name: 'Explosion',
+    desc: 'Reach 100+ living cells within 30 generations',
+    check: (g, gen) => {
+      const total = countPopulation(g);
+      if (total >= 100 && gen <= 30) return true;
+      if (gen > 30) return { require: '100 cells in 30 gen', progress: 0, current: `${gen} gen passed` };
+      return { require: '100 cells in 30 gen', progress: total / 100, current: `${total} cells at gen ${gen}` };
+    },
+    maxSeeds: 20,
+  },
+];
+
+let currentPuzzleIdx = 0;
+let puzzleSeedsRemaining = 0;
+let puzzleSolved = false;
+
+// ─── GRID FUNCTIONS ──────────────────────────────────────────────
+function gridSize() {
+  COLS = Math.floor(W / HEX_HORIZ) + 2;
+  ROWS = Math.floor(H / HEX_VERT) + 2;
+}
+
+function createGrid() {
+  return Array.from({ length: COLS }, () => Array(ROWS).fill(0));
+}
+
+function resize() {
+  const rect = wrap.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  W = rect.width;
+  H = rect.height;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  gridSize();
+  if (!grid || grid.length !== COLS || grid[0].length !== ROWS) {
+    grid = createGrid();
+    nextGrid = createGrid();
+  }
+  draw();
+}
+
+function hexCenter(col, row) {
+  const x = col * HEX_HORIZ + (row & 1) * HALF_W + HEX_HORIZ/2;
+  const y = row * HEX_VERT + HEX_SIZE;
+  return { x, y };
+}
+
+function drawHexPath(cx, cy, size) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 180 * (60 * i - 30);
+    const x = cx + size * Math.cos(angle);
+    const y = cy + size * Math.sin(angle);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function pixelToHex(px, py) {
+  const approxRow = Math.round((py - HEX_SIZE) / HEX_VERT);
+  const approxCol = Math.round((px - (approxRow & 1) * HALF_W - HEX_HORIZ/2) / HEX_HORIZ);
+  let best = null, bestDist = Infinity;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const c = approxCol + dc, r = approxRow + dr;
+      if (c < 0 || c >= COLS || r < 0 || r >= ROWS) continue;
+      const center = hexCenter(c, r);
+      const dist = Math.hypot(px - center.x, py - center.y);
+      if (dist < bestDist) { bestDist = dist; best = { col: c, row: r }; }
+    }
+  }
+  return best;
+}
+
+function getNeighbors(col, row, wrapMode) {
+  const parity = row & 1;
+  const offs = NEIGHBOR_OFFS[parity];
+  const result = [];
+  for (let i = 0; i < 6; i++) {
+    let c = col + offs[i][0];
+    let r = row + offs[i][1];
+    if (wrapMode) {
+      c = ((c % COLS) + COLS) % COLS;
+      r = ((r % ROWS) + ROWS) % ROWS;
+    } else {
+      if (c < 0 || c >= COLS || r < 0 || r >= ROWS) continue;
+    }
+    result.push({ col: c, row: r });
+  }
+  return result;
+}
+
+function countNeighbors(col, row, wrapMode) {
+  return getNeighbors(col, row, wrapMode).filter(n => grid[n.col][n.row] > 0).length;
+}
+
+function factionCounts(g) {
+  const counts = {};
+  for (let c = 0; c < COLS; c++)
+    for (let r = 0; r < ROWS; r++)
+      if (g[c][r] > 0) counts[g[c][r]] = (counts[g[c][r]] || 0) + 1;
+  return counts;
+}
+
+function countPopulation(g) {
+  let total = 0;
+  for (let c = 0; c < COLS; c++)
+    for (let r = 0; r < ROWS; r++)
+      if (g[c][r] > 0) total++;
+  return total;
+}
+
+// ─── SIMULATION ───────────────────────────────────────────────────
+function getRuleValue(id) {
+  return parseInt(document.getElementById(id).value, 10);
+}
+
+function isConversionOn() {
+  return document.getElementById('rule-conversion').checked;
+}
+
+function isWrappingOn() {
+  return document.getElementById('rule-wrapping').checked;
+}
+
+function computeNext() {
+  const wrap = isWrappingOn();
+  const surviveMin = getRuleValue('rule-survive-min');
+  const surviveMax = getRuleValue('rule-survive-max');
+  const birthMin = getRuleValue('rule-birth-min');
+  const birthMax = getRuleValue('rule-birth-max');
+  const conversion = isConversionOn();
+
+  for (let c = 0; c < COLS; c++)
+    for (let r = 0; r < ROWS; r++)
+      nextGrid[c][r] = 0;
+
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const cell = grid[c][r];
+      const neighbors = getNeighbors(c, r, wrap);
+      const liveNeighbors = neighbors.filter(n => grid[n.col][n.row] > 0);
+      const count = liveNeighbors.length;
+
+      if (cell > 0) {
+        // Survival
+        if (count >= surviveMin && count <= surviveMax) {
+          nextGrid[c][r] = cell;
+          if (conversion) {
+            const friendCount = liveNeighbors.filter(n => grid[n.col][n.row] === cell).length;
+            const enemyCount = count - friendCount;
+            if (enemyCount > friendCount && enemyCount >= 3) {
+              const enemyColors = {};
+              liveNeighbors.forEach(n => {
+                const v = grid[n.col][n.row];
+                if (v !== cell) enemyColors[v] = (enemyColors[v] || 0) + 1;
+              });
+              let best = 0, bestCnt = 0;
+              for (const [colr, cnt] of Object.entries(enemyColors)) {
+                if (cnt > bestCnt) { best = parseInt(colr); bestCnt = cnt; }
+              }
+              if (best > 0) nextGrid[c][r] = best;
+            }
+          }
+        } else {
+          nextGrid[c][r] = 0;
+        }
+      } else {
+        // Birth
+        if (count >= birthMin && count <= birthMax) {
+          const colorCounts = {};
+          liveNeighbors.forEach(n => {
+            const v = grid[n.col][n.row];
+            colorCounts[v] = (colorCounts[v] || 0) + 1;
+          });
+          let best = 0, bestCnt = 0;
+          for (const [colr, cnt] of Object.entries(colorCounts)) {
+            if (cnt > bestCnt) { best = parseInt(colr); bestCnt = cnt; }
+          }
+          if (best === 0) best = 1;
+          nextGrid[c][r] = best;
+          birthFlashes.push({ col: c, row: r, life: 1.0 });
+        }
+      }
+    }
+  }
+
+  [grid, nextGrid] = [nextGrid, grid];
+  generation++;
+}
+
+// ─── PUZZLE LOGIC ────────────────────────────────────────────────
+function startPuzzle(idx) {
+  currentPuzzleIdx = idx;
+  const puzzle = PUZZLES[idx];
+  puzzleSeedsRemaining = puzzle.maxSeeds;
+  puzzleSolved = false;
+  grid = createGrid();
+  nextGrid = createGrid();
+  generation = 0;
+  running = false;
+  document.getElementById('btn-play').textContent = '\u25B6 Play';
+  updatePuzzleUI();
+  draw();
+}
+
+function updatePuzzleUI() {
+  const panel = document.getElementById('puzzle-panel');
+  const puzzle = PUZZLES[currentPuzzleIdx];
+  document.getElementById('puzzle-title').textContent = `\uD83E\uDDE9 ${puzzle.name}`;
+  document.getElementById('puzzle-desc').textContent = puzzle.desc;
+  document.getElementById('puzzle-seeds').textContent = `Seeds remaining: ${puzzleSeedsRemaining}`;
+
+  const result = puzzle.check(grid, generation);
+  if (result === true) {
+    document.getElementById('puzzle-progress').style.width = '100%';
+    document.getElementById('puzzle-objectives').innerHTML = '<div class="puzzle-obj done">\u2713 Complete!</div>';
+    if (!puzzleSolved) {
+      puzzleSolved = true;
+      showToast('\uD83C\uDF89 Puzzle Solved!', 'Amazing work!');
+    }
+  } else if (result) {
+    document.getElementById('puzzle-progress').style.width = Math.min(result.progress * 100, 99) + '%';
+    document.getElementById('puzzle-objectives').innerHTML =
+      `<div class="puzzle-obj">${result.require}</div><div class="puzzle-obj" style="color:#8f9bb3">\u2192 ${result.current}</div>`;
+  }
+}
+
+function checkPuzzleGeneration() {
+  if (activeMode !== 'puzzle' || puzzleSolved) return;
+  const puzzle = PUZZLES[currentPuzzleIdx];
+  const result = puzzle.check(grid, generation);
+  if (result === true) {
+    puzzleSolved = true;
+    document.getElementById('puzzle-progress').style.width = '100%';
+    document.getElementById('puzzle-objectives').innerHTML = '<div class="puzzle-obj done">\u2713 Complete!</div>';
+    showToast('\uD83C\uDF89 Puzzle Solved!', 'Amazing work!');
+  }
+}
+
+function showToast(msg, sub) {
+  const el = document.getElementById('toast');
+  el.innerHTML = msg + (sub ? `<small>${sub}</small>` : '');
+  el.classList.add('visible');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('visible'), 2500);
+}
+
+// ─── RENDERING ────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0a0b12';
+  ctx.fillRect(0, 0, W, H);
+
+  // Fade birth flashes
+  for (let i = birthFlashes.length - 1; i >= 0; i--) {
+    const f = birthFlashes[i];
+    f.life -= 0.05;
+    if (f.life <= 0) { birthFlashes.splice(i, 1); continue; }
+  }
+
+  // Grid lines (subtle)
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const { x, y } = hexCenter(c, r);
+      if (x < -HEX_SIZE || x > W + HEX_SIZE || y < -HEX_SIZE || y > H + HEX_SIZE) continue;
+      drawHexPath(x, y, HEX_SIZE - 1);
+      ctx.strokeStyle = 'rgba(26,28,46,0.35)';
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+    }
+  }
+
+  // Draw cells
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const cell = grid[c][r];
+      if (cell === 0) continue;
+
+      const { x, y } = hexCenter(c, r);
+      if (x < -HEX_SIZE || x > W + HEX_SIZE || y < -HEX_SIZE || y > H + HEX_SIZE) continue;
+
+      const color = COLORS[cell] || '#fff';
+      const glow = COLOR_BG[cell];
+      const flash = birthFlashes.find(f => f.col === c && f.row === r);
+      const flashIntensity = flash ? flash.life : 0;
+
+      // Background glow
+      if (glow) {
+        ctx.save();
+        drawHexPath(x, y, HEX_SIZE + (flashIntensity * 6));
+        ctx.fillStyle = glow;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Outer fill with glow
+      ctx.save();
+      drawHexPath(x, y, HEX_SIZE - 1);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = flashIntensity > 0 ? 12 + flashIntensity * 15 : 6;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+      ctx.restore();
+
+      // Inner brighter core
+      ctx.save();
+      const coreSize = HEX_SIZE * (flashIntensity > 0 ? 0.6 + flashIntensity * 0.15 : 0.55);
+      drawHexPath(x, y, coreSize);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = flashIntensity > 0 ? 0.5 + flashIntensity * 0.3 : 0.35;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Pointer hover
+  if (pointerCell && activeMode === 'sandbox') {
+    const { col, row } = pointerCell;
+    if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
+      const { x, y } = hexCenter(col, row);
+      ctx.save();
+      drawHexPath(x, y, HEX_SIZE - 1);
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  // Stats
+  const counts = factionCounts(grid);
+  const total = Object.values(counts).reduce((a,b)=>a+b, 0);
+  document.getElementById('stat-gen').textContent = generation;
+
+  const popEl = document.getElementById('stat-pop');
+  if (total > 0) {
+    let parts = Object.entries(counts).map(([colr, cnt]) =>
+      `<span style="color:${COLORS[parseInt(colr)]}">\u25CF</span> ${cnt}`
+    );
+    popEl.innerHTML = `<span class="stat-val">${total}</span> \u00b7 ${parts.join(' \u00b7 ')}`;
+  } else {
+    popEl.innerHTML = `<span class="stat-val">0</span>`;
+  }
+}
+
+// ─── INPUT HANDLING ───────────────────────────────────────────────
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const cell = pixelToHex(e.clientX - rect.left, e.clientY - rect.top);
+  if (!cell) return;
+  const { col, row } = cell;
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+
+  if (e.button === 2) {
+    if (grid[col][row] > 0) {
+      grid[col][row] = 0;
+      isDragging = true;
+      dragMode = 'erase';
+      draw();
+    }
+    return;
+  }
+
+  isDragging = true;
+  if (grid[col][row] > 0) {
+    dragMode = 'erase';
+    grid[col][row] = 0;
+  } else if (activeMode === 'puzzle' && puzzleSeedsRemaining <= 0) {
+    return;
+  } else {
+    dragMode = 'place';
+    grid[col][row] = selectedColor;
+    if (activeMode === 'puzzle') {
+      puzzleSeedsRemaining--;
+      updatePuzzleUI();
+    }
+  }
+  draw();
+  try { canvas.setPointerCapture(e.pointerId); } catch(_) {}
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  pointerCell = pixelToHex(e.clientX - rect.left, e.clientY - rect.top);
+  if (!pointerCell) return;
+
+  if (isDragging) {
+    const { col, row } = pointerCell;
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+    if (dragMode === 'place' && grid[col][row] === 0) {
+      if (activeMode === 'puzzle' && puzzleSeedsRemaining <= 0) return;
+      grid[col][row] = selectedColor;
+      if (activeMode === 'puzzle') {
+        puzzleSeedsRemaining--;
+        updatePuzzleUI();
+      }
+      draw();
+    } else if (dragMode === 'erase' && grid[col][row] > 0) {
+      grid[col][row] = 0;
+      draw();
+    }
+  } else {
+    draw();
+  }
+});
+
+canvas.addEventListener('pointerup', () => {
+  isDragging = false;
+  dragMode = null;
+});
+
+canvas.addEventListener('pointerleave', () => {
+  isDragging = false;
+  dragMode = null;
+  pointerCell = null;
+  draw();
+});
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ─── GAME LOOP ────────────────────────────────────────────────────
+let lastGenTime = 0;
+let loopStarted = false;
+
+function gameLoop(timestamp) {
+  // First real RAF timestamp — ignore initial manual call
+  if (!loopStarted) {
+    lastGenTime = timestamp;
+    loopStarted = true;
+  }
+
+  if (running) {
+    const interval = Math.max(30, 300 - speed * 27);
+    if (timestamp - lastGenTime >= interval) {
+      computeNext();
+      lastGenTime = timestamp;
+      if (activeMode === 'puzzle' && !puzzleSolved) {
+        checkPuzzleGeneration();
+      }
+    }
+  }
+
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// ─── UI EVENTS ───────────────────────────────────────────────────
+document.getElementById('btn-play').addEventListener('click', () => {
+  if (running) {
+    running = false;
+    document.getElementById('btn-play').textContent = '\u25B6 Play';
+  } else {
+    running = true;
+    document.getElementById('btn-play').textContent = '\u23F8 Pause';
+  }
+});
+
+document.getElementById('btn-step').addEventListener('click', () => {
+  if (running) {
+    running = false;
+    document.getElementById('btn-play').textContent = '\u25B6 Play';
+  }
+  computeNext();
+  if (activeMode === 'puzzle') checkPuzzleGeneration();
+  draw();
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (grid.some(col => col.some(cell => cell > 0)) && !confirm('Clear the board?')) return;
+  running = false;
+  document.getElementById('btn-play').textContent = '\u25B6 Play';
+  grid = createGrid();
+  nextGrid = createGrid();
+  generation = 0;
+  birthFlashes = [];
+  if (activeMode === 'puzzle') {
+    const puzzle = PUZZLES[currentPuzzleIdx];
+    puzzleSeedsRemaining = puzzle.maxSeeds;
+    puzzleSolved = false;
+    updatePuzzleUI();
+  }
+  draw();
+});
+
+document.getElementById('btn-rules').addEventListener('click', () => {
+  document.getElementById('rules-panel').classList.toggle('visible');
+});
+
+document.querySelectorAll('[data-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeMode = btn.dataset.mode;
+    document.getElementById('rules-panel').classList.remove('visible');
+    document.getElementById('puzzle-panel').classList.toggle('visible', activeMode === 'puzzle');
+
+    if (activeMode === 'puzzle') {
+      startPuzzle(currentPuzzleIdx);
+    } else {
+      running = false;
+      document.getElementById('btn-play').textContent = '\u25B6 Play';
+      grid = createGrid();
+      nextGrid = createGrid();
+      generation = 0;
+      birthFlashes = [];
+      draw();
+    }
+  });
+});
+
+document.getElementById('speed-slider').addEventListener('input', function() {
+  speed = parseInt(this.value, 10);
+});
+
+// Rule changes trigger redraw
+['rule-survive-min','rule-survive-max','rule-birth-min','rule-birth-max','rule-conversion','rule-wrapping'].forEach(id => {
+  document.getElementById(id).addEventListener('change', draw);
+});
+
+// Cycle puzzles by clicking title
+document.getElementById('puzzle-title').addEventListener('click', () => {
+  currentPuzzleIdx = (currentPuzzleIdx + 1) % PUZZLES.length;
+  startPuzzle(currentPuzzleIdx);
+});
+
+// ─── COLOR PALETTE ───────────────────────────────────────────────
+function initPalette() {
+  const container = document.getElementById('color-palette');
+  SWATCH_ORDER.forEach(i => {
+    const swatch = document.createElement('div');
+    swatch.className = 'color-swatch' + (i === selectedColor ? ' active' : '');
+    swatch.style.background = COLORS[i];
+    swatch.dataset.color = i;
+    swatch.title = COLOR_NAMES[i];
+    swatch.addEventListener('click', () => {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+      swatch.classList.add('active');
+      selectedColor = i;
+    });
+    container.appendChild(swatch);
+  });
+}
+
+// ─── INIT ────────────────────────────────────────────────────────
+initPalette();
+resize();
+window.addEventListener('resize', resize);
+requestAnimationFrame(() => resize());
+gameLoop(0);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'Space') {
+    e.preventDefault();
+    document.getElementById('btn-play').click();
+  }
+  if (e.key === 'Enter' && !running) {
+    document.getElementById('btn-step').click();
+  }
+  if (e.key === 'r' || e.key === 'R') {
+    document.getElementById('btn-rules').click();
+  }
+  if (e.key >= '1' && e.key <= '5') {
+    const idx = parseInt(e.key) - 1;
+    const swatches = document.querySelectorAll('.color-swatch');
+    if (swatches[idx]) swatches[idx].click();
+  }
+});
+
+console.log(`\u2B21 HexGrid Automata loaded. Grid: ${COLS}\u00d7${ROWS}`);
+console.log('Keys: Space=Play/Pause, Enter=Step, R=Rules, 1-5=Colors');
+
+})();
+</script>
+</body>
+</html>
